@@ -1,0 +1,40 @@
+import type { User } from '@supabase/supabase-js'
+
+export function useAuth() {
+  const supabase = useSupabase()
+  const user = useState<User | null>('auth-user', () => null)
+  const loading = useState('auth-loading', () => true)
+
+  async function fetchUser() {
+    loading.value = true
+    const { data } = await supabase.auth.getUser()
+    user.value = data.user
+    loading.value = false
+    return data.user
+  }
+
+  async function signIn(email: string, password: string) {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) throw error
+    user.value = data.user
+    return data
+  }
+
+  async function signOut() {
+    await supabase.auth.signOut()
+    user.value = null
+    await navigateTo('/login')
+  }
+
+  supabase.auth.onAuthStateChange((_event, session) => {
+    user.value = session?.user ?? null
+  })
+
+  return {
+    user,
+    loading,
+    fetchUser,
+    signIn,
+    signOut,
+  }
+}
