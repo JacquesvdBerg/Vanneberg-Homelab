@@ -17,7 +17,7 @@ interface Props {
   align?: 'left' | 'right'
 }
 
-const props = withDefaults(defineProps<Props>(), {
+withDefaults(defineProps<Props>(), {
   size: 'md',
   align: 'right',
 })
@@ -60,28 +60,28 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside))
     <button
       type="button"
       :class="cn(
-        'inline-flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2',
-        'text-text-primary hover:bg-surface-3 transition-colors',
+        'inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2',
+        'text-text-primary transition-all hover:bg-white/[0.08]',
         sizeClasses[size],
       )"
       @click.stop="toggle"
     >
       <slot />
-      <ChevronDown :size="14" class="text-text-muted" />
+      <ChevronDown :size="14" :class="cn('text-text-muted transition-transform', open && 'rotate-180')" />
     </button>
 
     <Transition
-      enter-active-class="transition duration-100"
-      enter-from-class="opacity-0 scale-95"
-      enter-to-class="opacity-100 scale-100"
-      leave-active-class="transition duration-75"
+      enter-active-class="transition duration-150 ease-out"
+      enter-from-class="opacity-0 scale-95 -translate-y-1"
+      enter-to-class="opacity-100 scale-100 translate-y-0"
+      leave-active-class="transition duration-100 ease-in"
       leave-from-class="opacity-100 scale-100"
       leave-to-class="opacity-0 scale-95"
     >
       <div
         v-if="open"
         :class="cn(
-          'absolute z-50 mt-1 min-w-48 rounded-lg border border-border bg-surface-2 py-1 shadow-lg',
+          'absolute z-50 mt-2 min-w-48 overflow-hidden rounded-xl border border-white/[0.08] hub-glass-strong py-1 shadow-lg',
           align === 'right' ? 'right-0' : 'left-0',
         )"
       >
@@ -91,11 +91,11 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside))
           type="button"
           :disabled="item.disabled"
           :class="cn(
-            'flex w-full items-center gap-2 px-3 py-2 text-left transition-colors',
+            'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors',
             'disabled:opacity-50 disabled:cursor-not-allowed',
             item.danger
               ? 'text-danger hover:bg-danger/10'
-              : 'text-text-primary hover:bg-surface-3',
+              : 'text-text-primary hover:bg-white/[0.06]',
             sizeClasses[size],
           )"
           @click="selectItem(item.id)"

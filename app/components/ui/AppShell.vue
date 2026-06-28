@@ -9,12 +9,15 @@ withDefaults(defineProps<Props>(), {
 </script>
 
 <template>
-  <div class="flex h-screen overflow-hidden bg-surface-0">
+  <div class="hub-ambient flex h-screen overflow-hidden bg-surface-0">
+    <div class="hub-noise" />
     <Sidebar />
-    <div class="flex min-w-0 flex-1 flex-col">
+    <div class="relative z-10 flex min-w-0 flex-1 flex-col">
       <Topbar />
-      <main class="flex-1 overflow-y-auto p-6">
-        <slot />
+      <main class="flex-1 overflow-y-auto p-6 lg:p-8">
+        <div class="mx-auto max-w-7xl animate-fade-in">
+          <slot />
+        </div>
       </main>
     </div>
   </div>

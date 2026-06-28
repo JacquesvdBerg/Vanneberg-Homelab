@@ -126,7 +126,7 @@ function priorityBadge(priority: string) {
 
 <template>
   <div>
-    <PageHeader title="Tasks" description="Manage your tasks across all projects">
+    <PageHeader hero title="Tasks" description="Manage your tasks across all projects">
       <template #actions>
         <Button :icon="Plus" @click="openCreate">New Task</Button>
       </template>

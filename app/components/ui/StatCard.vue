@@ -9,10 +9,12 @@ interface Props {
   status?: StatusVariant
   metadata?: string
   trend?: string
+  loading?: boolean
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   status: 'default',
+  loading: false,
 })
 
 const statusColors: Record<StatusVariant, string> = {
@@ -23,20 +25,42 @@ const statusColors: Record<StatusVariant, string> = {
   info: 'text-info',
   muted: 'text-text-muted',
 }
+
+const iconGlowClass: Record<StatusVariant, string> = {
+  default: 'hub-icon-glow',
+  success: 'hub-icon-glow-success',
+  warning: 'hub-icon-glow-warning',
+  danger: 'hub-icon-glow',
+  info: 'hub-icon-glow-info',
+  muted: 'hub-icon-glow',
+}
 </script>
 
 <template>
-  <Card>
-    <div class="flex items-start justify-between gap-4">
+  <Card interactive class="group overflow-hidden">
+    <div class="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100 pointer-events-none">
+      <div class="absolute -right-8 -top-8 size-32 rounded-full bg-accent/5 blur-2xl" />
+    </div>
+    <div class="relative flex items-start justify-between gap-4">
       <div class="min-w-0 flex-1">
-        <p class="text-sm text-text-muted">{{ label }}</p>
-        <p class="mt-1 text-2xl font-semibold text-text-primary">{{ value }}</p>
-        <p v-if="metadata" class="mt-1 text-xs text-text-muted">{{ metadata }}</p>
-        <p v-if="trend" class="mt-1 text-xs text-success">{{ trend }}</p>
+        <p class="text-xs font-medium uppercase tracking-wider text-text-muted">{{ label }}</p>
+        <template v-if="loading">
+          <Skeleton class="mt-2" width="4rem" height="2rem" />
+          <Skeleton class="mt-2" width="6rem" height="0.75rem" />
+        </template>
+        <template v-else>
+          <p class="mt-2 text-3xl font-bold tracking-tight text-text-primary">{{ value }}</p>
+          <p v-if="metadata" class="mt-1.5 text-xs text-text-muted">{{ metadata }}</p>
+          <p v-if="trend" class="mt-1 text-xs font-medium text-success">{{ trend }}</p>
+        </template>
       </div>
       <div
         v-if="icon"
-        :class="cn('flex size-10 items-center justify-center rounded-lg bg-surface-3', statusColors[status])"
+        :class="cn(
+          'flex size-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-110',
+          iconGlowClass[status],
+          statusColors[status],
+        )"
       >
         <component :is="icon" :size="20" />
       </div>

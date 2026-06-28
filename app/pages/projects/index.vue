@@ -23,42 +23,49 @@ const projectStats = computed(() => {
 <template>
   <div>
     <PageHeader
+      hero
       title="Projects"
       description="VisionLink, Stanchion, Credence, University and Personal"
     />
 
-    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div class="hub-stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       <Card
         v-for="project in projectStats"
         :key="project.id"
         padding
-        class="hover:border-accent/30 transition-colors"
+        variant="glass"
+        interactive
       >
-        <div class="flex items-start gap-3">
+        <div class="flex items-start gap-4">
           <div
-            class="size-3 rounded-full mt-1.5 shrink-0"
-            :style="{ backgroundColor: project.color || '#6366f1' }"
-          />
+            class="mt-1 size-10 shrink-0 rounded-xl flex items-center justify-center"
+            :style="{ backgroundColor: `${project.color || '#7c6cf0'}20`, boxShadow: `0 0 20px -4px ${project.color || '#7c6cf0'}40` }"
+          >
+            <div
+              class="size-3 rounded-full"
+              :style="{ backgroundColor: project.color || '#7c6cf0' }"
+            />
+          </div>
           <div class="min-w-0 flex-1">
-            <h3 class="font-medium text-text-primary">{{ project.name }}</h3>
-            <p class="mt-1 text-sm text-text-muted">{{ project.description }}</p>
-            <div class="mt-4 flex gap-4 text-sm">
+            <h3 class="font-semibold text-text-primary">{{ project.name }}</h3>
+            <p class="mt-1 text-sm leading-relaxed text-text-muted">{{ project.description }}</p>
+            <div class="mt-4 flex gap-6 text-sm">
               <div>
-                <span class="text-text-muted">Active</span>
-                <p class="font-semibold text-text-primary">{{ project.active }}</p>
+                <span class="text-[11px] font-medium uppercase tracking-wider text-text-muted">Active</span>
+                <p class="mt-0.5 text-lg font-bold text-text-primary">{{ project.active }}</p>
               </div>
               <div>
-                <span class="text-text-muted">Done</span>
-                <p class="font-semibold text-success">{{ project.done }}</p>
+                <span class="text-[11px] font-medium uppercase tracking-wider text-text-muted">Done</span>
+                <p class="mt-0.5 text-lg font-bold text-success">{{ project.done }}</p>
               </div>
               <div>
-                <span class="text-text-muted">Total</span>
-                <p class="font-semibold text-text-primary">{{ project.total }}</p>
+                <span class="text-[11px] font-medium uppercase tracking-wider text-text-muted">Total</span>
+                <p class="mt-0.5 text-lg font-bold text-text-primary">{{ project.total }}</p>
               </div>
             </div>
             <NuxtLink
               :to="`/tasks?project=${project.slug}`"
-              class="mt-4 inline-block text-sm text-accent hover:text-accent-hover"
+              class="hub-link mt-4 inline-flex items-center gap-1"
             >
               View tasks →
             </NuxtLink>

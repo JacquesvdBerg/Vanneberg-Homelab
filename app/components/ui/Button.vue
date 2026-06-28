@@ -28,11 +28,11 @@ const sizeClasses: Record<ComponentSize, string> = {
 }
 
 const variantClasses: Record<ComponentVariant, string> = {
-  primary: 'bg-accent text-white hover:bg-accent-hover shadow-sm',
-  secondary: 'bg-surface-3 text-text-primary hover:bg-surface-4 border border-border',
-  ghost: 'text-text-secondary hover:text-text-primary hover:bg-surface-3',
+  primary: 'hub-btn-primary text-white',
+  secondary: 'bg-white/[0.05] text-text-primary hover:bg-white/[0.08] border border-white/[0.08] shadow-sm',
+  ghost: 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05]',
   danger: 'bg-danger/10 text-danger hover:bg-danger/20 border border-danger/20',
-  outline: 'border border-border text-text-primary hover:bg-surface-3',
+  outline: 'border border-white/[0.1] text-text-primary hover:bg-white/[0.05]',
 }
 
 const iconSizes: Record<ComponentSize, number> = {
@@ -48,9 +48,9 @@ const iconSizes: Record<ComponentSize, number> = {
     :type="type"
     :disabled="disabled || loading"
     :class="cn(
-      'inline-flex items-center justify-center font-medium rounded-lg transition-colors',
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
-      'disabled:opacity-50 disabled:pointer-events-none',
+      'inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200',
+      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0',
+      'disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98]',
       sizeClasses[size],
       variantClasses[variant],
     )"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Hexagon } from '@lucide/vue'
+import { Hexagon, ArrowRight, Shield } from '@lucide/vue'
 
 definePageMeta({
   layout: 'auth',
@@ -28,30 +28,43 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <Card class="w-full max-w-md" padding>
-    <div class="mb-6 flex items-center gap-3">
-      <div class="flex size-10 items-center justify-center rounded-xl bg-accent text-white">
-        <Hexagon :size="22" />
+  <Card variant="glass" class="w-full overflow-hidden" padding>
+    <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/50 to-transparent" />
+
+    <div class="mb-8 text-center">
+      <div class="relative mx-auto mb-5 flex size-14 items-center justify-center rounded-2xl hub-btn-primary text-white shadow-lg">
+        <Hexagon :size="26" />
+        <div class="absolute inset-0 rounded-2xl animate-pulse-glow bg-accent/30 blur-xl -z-10" />
       </div>
-      <div>
-        <h1 class="text-xl font-semibold text-text-primary">Vanneberg Hub</h1>
-        <p class="text-sm text-text-muted">Sign in to your private OS</p>
-      </div>
+      <h1 class="text-2xl font-bold hub-gradient-text">Vanneberg Hub</h1>
+      <p class="mt-2 text-sm text-text-secondary">Your private productivity & homelab OS</p>
     </div>
 
-    <form class="space-y-4" @submit.prevent="handleSubmit">
+    <form class="space-y-5" @submit.prevent="handleSubmit">
       <div>
-        <label class="mb-1.5 block text-sm font-medium text-text-secondary">Email</label>
+        <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-muted">Email</label>
         <Input v-model="email" type="email" placeholder="jacques@example.com" />
       </div>
       <div>
-        <label class="mb-1.5 block text-sm font-medium text-text-secondary">Password</label>
+        <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-muted">Password</label>
         <Input v-model="password" type="password" placeholder="••••••••" />
       </div>
-      <p v-if="error" class="text-sm text-danger">{{ error }}</p>
-      <Button type="submit" class="w-full" :loading="loading">
-        Sign in
+
+      <div
+        v-if="error"
+        class="rounded-xl border border-danger/20 bg-danger/10 px-4 py-3 text-sm text-danger"
+      >
+        {{ error }}
+      </div>
+
+      <Button type="submit" class="w-full" size="lg" :loading="loading" :icon="ArrowRight">
+        Enter Hub
       </Button>
     </form>
+
+    <div class="mt-6 flex items-center justify-center gap-2 text-[11px] text-text-muted">
+      <Shield :size="12" />
+      <span>Private · Self-hosted · Encrypted</span>
+    </div>
   </Card>
 </template>

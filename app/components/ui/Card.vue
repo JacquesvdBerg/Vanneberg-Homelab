@@ -3,27 +3,30 @@ import type { ComponentSize } from '#shared/types/ui'
 
 interface Props {
   size?: ComponentSize
-  variant?: 'default' | 'ghost' | 'outline'
+  variant?: 'default' | 'ghost' | 'outline' | 'glass'
   padding?: boolean
+  interactive?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   size: 'md',
   variant: 'default',
   padding: true,
+  interactive: false,
 })
 
 const sizeClasses: Record<ComponentSize, string> = {
-  xs: 'rounded-md',
-  sm: 'rounded-lg',
-  md: 'rounded-xl',
-  lg: 'rounded-xl',
+  xs: 'rounded-lg',
+  sm: 'rounded-xl',
+  md: 'rounded-2xl',
+  lg: 'rounded-2xl',
 }
 
 const variantClasses = {
-  default: 'bg-surface-2 border border-border shadow-sm',
+  default: 'bg-surface-2/80 border border-white/[0.06] shadow-sm backdrop-blur-sm',
   ghost: 'bg-transparent',
-  outline: 'bg-surface-1 border border-border-subtle',
+  outline: 'bg-surface-1/50 border border-white/[0.04]',
+  glass: 'hub-glass shadow-md',
 }
 
 const paddingClasses: Record<ComponentSize, string> = {
@@ -37,9 +40,11 @@ const paddingClasses: Record<ComponentSize, string> = {
 <template>
   <div
     :class="cn(
+      'relative overflow-hidden',
       sizeClasses[size],
       variantClasses[variant],
       padding && paddingClasses[size],
+      interactive && 'hub-card-interactive cursor-pointer',
     )"
   >
     <slot />

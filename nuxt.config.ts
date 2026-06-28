@@ -26,7 +26,7 @@ export default defineNuxtConfig({
       htmlAttrs: { class: 'dark', lang: 'en' },
       meta: [
         { name: 'description', content: 'Private productivity and homelab operating system' },
-        { name: 'theme-color', content: '#0a0a0f' },
+        { name: 'theme-color', content: '#06060b' },
       ],
       link: [
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },

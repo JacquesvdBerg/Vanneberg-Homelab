@@ -74,7 +74,7 @@ const sortedNotes = computed(() => {
 
 <template>
   <div>
-    <PageHeader title="Notes" description="Markdown notes with tags and pinning">
+    <PageHeader hero title="Notes" description="Markdown notes with tags and pinning">
       <template #actions>
         <Button :icon="Plus" @click="openCreate">New Note</Button>
       </template>
@@ -97,7 +97,9 @@ const sortedNotes = computed(() => {
         v-for="note in sortedNotes"
         :key="note.id"
         padding
-        class="group cursor-pointer hover:border-accent/30 transition-colors"
+        variant="glass"
+        interactive
+        class="group cursor-pointer"
         @click="navigateTo(`/notes/${note.id}`)"
       >
         <div class="mb-3 flex items-start justify-between gap-2">

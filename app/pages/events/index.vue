@@ -26,6 +26,7 @@ const formattedEvents = computed(() =>
 <template>
   <div>
     <PageHeader
+      hero
       title="Automation Events"
       description="Events from n8n and other automation sources"
       metadata="POST /api/events"

@@ -83,7 +83,7 @@ function statusBadge(status: string) {
 
 <template>
   <div>
-    <PageHeader title="Homelab Services" description="Monitor and access your self-hosted services">
+    <PageHeader hero title="Homelab Services" description="Monitor and access your self-hosted services">
       <template #actions>
         <Button :icon="Plus" @click="openCreate">Add Service</Button>
       </template>
@@ -91,7 +91,7 @@ function statusBadge(status: string) {
 
     <div v-if="pending" class="text-text-muted">Loading...</div>
     <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <Card v-for="service in services" :key="service.id" padding>
+      <Card v-for="service in services" :key="service.id" padding variant="glass" interactive>
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <div class="flex items-center gap-2">

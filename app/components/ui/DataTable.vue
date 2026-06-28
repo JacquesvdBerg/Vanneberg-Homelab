@@ -13,7 +13,7 @@ interface Props<T extends Record<string, unknown>> {
   emptyDescription?: string
 }
 
-defineProps<Props<Record<string, unknown>>>()
+const props = defineProps<Props<Record<string, unknown>>>()
 
 function getCellValue(row: Record<string, unknown>, key: string) {
   return row[key]
@@ -21,16 +21,16 @@ function getCellValue(row: Record<string, unknown>, key: string) {
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-xl border border-border bg-surface-1">
+  <div class="overflow-hidden rounded-2xl border border-white/[0.06] hub-glass shadow-md">
     <div class="overflow-x-auto">
       <table class="w-full text-sm">
         <thead>
-          <tr class="border-b border-border bg-surface-2/50">
+          <tr class="border-b border-white/[0.06] bg-white/[0.02]">
             <th
               v-for="column in columns"
               :key="String(column.key)"
               :class="cn(
-                'px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-text-muted',
+                'px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-widest text-text-muted',
                 column.class,
               )"
             >
@@ -40,8 +40,10 @@ function getCellValue(row: Record<string, unknown>, key: string) {
         </thead>
         <tbody>
           <tr v-if="loading">
-            <td :colspan="columns.length" class="px-4 py-12 text-center text-text-muted">
-              Loading...
+            <td :colspan="columns.length" class="px-5 py-8">
+              <div class="space-y-3">
+                <Skeleton v-for="i in 4" :key="i" height="2.5rem" />
+              </div>
             </td>
           </tr>
           <tr v-else-if="!rows.length">
@@ -56,12 +58,12 @@ function getCellValue(row: Record<string, unknown>, key: string) {
             v-for="(row, index) in rows"
             v-else
             :key="index"
-            class="border-b border-border-subtle last:border-0 hover:bg-surface-2/30 transition-colors"
+            class="border-b border-white/[0.03] last:border-0 transition-colors hover:bg-white/[0.03]"
           >
             <td
               v-for="column in columns"
               :key="String(column.key)"
-              :class="cn('px-4 py-3 text-text-secondary', column.class)"
+              :class="cn('px-5 py-3.5 text-text-secondary', column.class)"
             >
               <slot :name="`cell-${String(column.key)}`" :row="row" :value="getCellValue(row, String(column.key))">
                 {{ getCellValue(row, String(column.key)) }}

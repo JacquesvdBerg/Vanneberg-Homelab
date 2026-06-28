@@ -30,38 +30,47 @@ function isActive(path: string) {
 </script>
 
 <template>
-  <aside class="flex h-full w-64 flex-col border-r border-border bg-surface-1">
-    <div class="flex h-16 items-center gap-3 border-b border-border px-5">
-      <div class="flex size-8 items-center justify-center rounded-lg bg-accent text-white">
+  <aside class="relative z-20 flex h-full w-64 shrink-0 flex-col border-r border-white/[0.06] hub-glass-strong">
+    <div class="flex h-16 items-center gap-3 border-b border-white/[0.06] px-5">
+      <div class="relative flex size-9 items-center justify-center rounded-xl hub-btn-primary text-white shadow-lg">
         <Hexagon :size="18" />
+        <div class="absolute inset-0 rounded-xl animate-pulse-glow bg-accent/20 blur-md -z-10" />
       </div>
       <div class="min-w-0">
         <p class="truncate text-sm font-semibold text-text-primary">{{ config.public.appName }}</p>
-        <p class="truncate text-xs text-text-muted">Private OS</p>
+        <p class="truncate text-[11px] font-medium uppercase tracking-widest text-text-muted">Private OS</p>
       </div>
     </div>
 
     <nav class="flex-1 overflow-y-auto p-3">
-      <ul class="space-y-1">
+      <p class="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-text-muted">Modules</p>
+      <ul class="space-y-0.5">
         <li v-for="item in navigation" :key="item.to">
           <NuxtLink
             :to="item.to"
             :class="cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+              'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200',
               isActive(item.to)
-                ? 'bg-accent/10 text-accent'
-                : 'text-text-secondary hover:bg-surface-3 hover:text-text-primary',
+                ? 'hub-nav-active'
+                : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary',
             )"
           >
-            <component :is="item.icon" :size="18" />
+            <component
+              :is="item.icon"
+              :size="18"
+              :class="isActive(item.to) ? 'text-accent' : 'text-text-muted'"
+            />
             {{ item.name }}
           </NuxtLink>
         </li>
       </ul>
     </nav>
 
-    <div class="border-t border-border p-4">
-      <p class="text-xs text-text-muted">Jacques · Vanneberg</p>
+    <div class="border-t border-white/[0.06] p-4">
+      <div class="rounded-xl bg-white/[0.03] px-3 py-2.5">
+        <p class="text-xs font-medium text-text-primary">Jacques Vanneberg</p>
+        <p class="text-[11px] text-text-muted">Operator · Online</p>
+      </div>
     </div>
   </aside>
 </template>

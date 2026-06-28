@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import type { ComponentSize } from '#shared/types/ui'
 
-interface Props {
+withDefaults(defineProps<{
   size?: ComponentSize
   disabled?: boolean
   loading?: boolean
   placeholder?: string
   rows?: number
   modelValue?: string
-}
-
-withDefaults(defineProps<Props>(), {
+}>(), {
   size: 'md',
   disabled: false,
   loading: false,
@@ -24,7 +22,7 @@ const emit = defineEmits<{
 const sizeClasses: Record<ComponentSize, string> = {
   xs: 'px-2 py-1.5 text-xs',
   sm: 'px-3 py-2 text-sm',
-  md: 'px-3 py-2 text-sm',
+  md: 'px-3.5 py-2.5 text-sm',
   lg: 'px-4 py-3 text-base',
 }
 </script>
@@ -36,9 +34,9 @@ const sizeClasses: Record<ComponentSize, string> = {
     :rows="rows"
     :disabled="disabled || loading"
     :class="cn(
-      'w-full rounded-lg border border-border bg-surface-2 text-text-primary placeholder:text-text-muted',
-      'focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent/50',
-      'disabled:opacity-50 disabled:cursor-not-allowed transition-colors resize-y',
+      'w-full rounded-xl border border-white/[0.08] bg-surface-2/60 text-text-primary placeholder:text-text-muted backdrop-blur-sm',
+      'focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent/40 focus:bg-surface-2/80',
+      'disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 resize-y',
       sizeClasses[size],
     )"
     @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"

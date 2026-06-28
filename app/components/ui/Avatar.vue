@@ -31,12 +31,6 @@ const initials = computed(() => {
   }
   return '?'
 })
-
-const statusColors = {
-  online: 'bg-success',
-  offline: 'bg-text-muted',
-  away: 'bg-warning',
-}
 </script>
 
 <template>
@@ -45,12 +39,13 @@ const statusColors = {
       v-if="src"
       :src="src"
       :alt="name || 'Avatar'"
-      :class="cn('rounded-full object-cover', sizeClasses[size])"
+      :class="cn('rounded-full object-cover ring-2 ring-white/[0.08]', sizeClasses[size])"
     >
     <div
       v-else
       :class="cn(
-        'flex items-center justify-center rounded-full bg-accent-muted text-accent-hover font-medium',
+        'flex items-center justify-center rounded-full font-semibold ring-2 ring-white/[0.08]',
+        'bg-gradient-to-br from-accent/30 to-accent-muted text-accent-hover',
         sizeClasses[size],
       )"
     >
@@ -60,7 +55,9 @@ const statusColors = {
       v-if="status"
       :class="cn(
         'absolute bottom-0 right-0 size-2.5 rounded-full border-2 border-surface-1',
-        statusColors[status],
+        status === 'online' && 'bg-success shadow-[0_0_6px_1px] shadow-success/60',
+        status === 'offline' && 'bg-text-muted',
+        status === 'away' && 'bg-warning shadow-[0_0_6px_1px] shadow-warning/60',
       )"
     />
   </div>

@@ -52,6 +52,7 @@ function statusBadge(status: string) {
 <template>
   <div>
     <PageHeader
+      hero
       title="Email Approvals"
       description="Review and approve automated email drafts from n8n"
     />
