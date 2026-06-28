@@ -7,195 +7,395 @@ import {
   Activity,
   ArrowRight,
   Zap,
+  FolderKanban,
+  Plus,
+  Pin,
+  ExternalLink,
+  Clock,
+  AlertCircle,
+  Sparkles,
 } from '@lucide/vue'
-import type { Task, AutomationEvent, HomelabService } from '#shared/types/database'
 
 definePageMeta({ middleware: 'auth' })
 
-const { data: stats, pending } = await useFetch<{
-  tasks: { total: number; active: number }
-  notes: { total: number; pinned: number }
-  emails: { pending: number }
-  events: { recent: number }
-  services: { online: number; total: number }
-}>('/api/dashboard')
+const { user } = useAuth()
+const { data: dashboard, pending, refresh } = await useFetch('/api/dashboard')
 
-const { data: recentTasks } = await useFetch<Task[]>('/api/tasks', { query: { limit: 5 } })
-const { data: recentEvents } = await useFetch<AutomationEvent[]>('/api/events', { query: { limit: 5 } })
-const { data: services } = await useFetch<HomelabService[]>('/api/services')
+const quickTask = ref('')
+const creatingTask = ref(false)
 
-const quickLinks = [
-  { label: 'New Task', to: '/tasks', icon: CheckSquare },
-  { label: 'New Note', to: '/notes', icon: FileText },
-  { label: 'View Events', to: '/events', icon: Zap },
+const greeting = computed(() => {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Good morning'
+  if (hour < 18) return 'Good afternoon'
+  return 'Good evening'
+})
+
+const displayName = computed(() => {
+  const email = user.value?.email ?? ''
+  const name = email.split('@')[0]
+  return name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Jacques'
+})
+
+const now = ref(new Date())
+let clockTimer: ReturnType<typeof setInterval>
+onMounted(() => {
+  clockTimer = setInterval(() => { now.value = new Date() }, 60_000)
+})
+onUnmounted(() => clearInterval(clockTimer))
+
+const formattedTime = computed(() =>
+  now.value.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+)
+const formattedDate = computed(() =>
+  now.value.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }),
+)
+
+const stats = computed(() => dashboard.value?.stats)
+const attentionCount = computed(() =>
+  (stats.value?.emails.pending ?? 0) + (dashboard.value?.focusTasks?.length ?? 0),
+)
+
+const modules = [
+  { name: 'Tasks', desc: 'Manage work', to: '/tasks', icon: CheckSquare, color: '#60a5fa' },
+  { name: 'Notes', desc: 'Markdown docs', to: '/notes', icon: FileText, color: '#9b8ef5' },
+  { name: 'Emails', desc: 'Approve drafts', to: '/email-approvals', icon: Mail, color: '#fbbf24' },
+  { name: 'Projects', desc: '5 ventures', to: '/projects', icon: FolderKanban, color: '#34d399' },
+  { name: 'Events', desc: 'n8n log', to: '/events', icon: Zap, color: '#f472b6' },
+  { name: 'Services', desc: 'Homelab', to: '/services', icon: Server, color: '#22d3ee' },
 ]
+
+async function createQuickTask() {
+  if (!quickTask.value.trim()) return
+  creatingTask.value = true
+  try {
+    await $fetch('/api/tasks', {
+      method: 'POST',
+      body: { title: quickTask.value.trim(), status: 'todo', priority: 'medium' },
+    })
+    quickTask.value = ''
+    await refresh()
+  }
+  finally {
+    creatingTask.value = false
+  }
+}
+
+function priorityBadge(priority: string) {
+  const map: Record<string, 'muted' | 'warning' | 'danger'> = {
+    low: 'muted', medium: 'muted', high: 'warning', urgent: 'danger',
+  }
+  return map[priority] ?? 'muted'
+}
+
+function formatRelative(date: string) {
+  const diff = Date.now() - new Date(date).getTime()
+  const mins = Math.floor(diff / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins}m ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours}h ago`
+  return new Date(date).toLocaleDateString()
+}
 </script>
 
 <template>
-  <div>
-    <!-- Hero banner -->
-    <div class="relative mb-8 overflow-hidden rounded-2xl border border-white/[0.06] hub-glass p-6 lg:p-8">
-      <div class="absolute -right-16 -top-16 size-48 rounded-full bg-accent/10 blur-3xl" />
-      <div class="absolute -bottom-16 -left-16 size-40 rounded-full bg-info/10 blur-3xl" />
-      <div class="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+  <div class="space-y-6">
+    <!-- Hero -->
+    <section class="relative overflow-hidden rounded-2xl border border-white/[0.06] hub-glass">
+      <div class="absolute -right-20 -top-20 size-64 rounded-full bg-accent/15 blur-3xl" />
+      <div class="absolute -bottom-24 left-1/4 size-56 rounded-full bg-info/10 blur-3xl" />
+      <div class="relative grid gap-6 p-6 lg:grid-cols-[1fr_auto] lg:p-8">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-widest text-accent">Command Center</p>
-          <h1 class="mt-2 text-3xl font-bold tracking-tight hub-gradient-text lg:text-4xl">
-            Vanneberg Hub
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-accent">
+              <Sparkles :size="12" />
+              Command Center
+            </span>
+            <span class="text-xs text-text-muted">{{ formattedDate }}</span>
+          </div>
+          <h1 class="mt-3 text-3xl font-bold tracking-tight lg:text-4xl">
+            <span class="text-text-secondary">{{ greeting }}, </span>
+            <span class="hub-gradient-text">{{ displayName }}</span>
           </h1>
-          <p class="mt-3 max-w-lg text-sm leading-relaxed text-text-secondary">
-            Your private operating system for tasks, notes, automations, and homelab services — all in one place.
+          <p class="mt-2 max-w-xl text-sm leading-relaxed text-text-secondary">
+            Everything flows through Supabase — tasks, notes, emails, automations, and homelab services live in your private database.
           </p>
-          <div class="mt-4 inline-flex items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-1.5 text-[11px] font-mono text-text-muted">
-            <span class="size-1.5 rounded-full bg-success animate-pulse-glow shadow-[0_0_6px_1px] shadow-success/50" />
-            All systems operational
+          <div class="mt-4 flex flex-wrap gap-2">
+            <span class="inline-flex items-center gap-1.5 rounded-lg bg-success/10 px-2.5 py-1 text-[11px] font-medium text-success">
+              <span class="size-1.5 rounded-full bg-success shadow-[0_0_6px_1px] shadow-success/50" />
+              Hub online
+            </span>
+            <span v-if="attentionCount > 0" class="inline-flex items-center gap-1.5 rounded-lg bg-warning/10 px-2.5 py-1 text-[11px] font-medium text-warning">
+              <AlertCircle :size="12" />
+              {{ attentionCount }} need attention
+            </span>
+            <span v-else class="inline-flex items-center gap-1.5 rounded-lg bg-white/[0.04] px-2.5 py-1 text-[11px] text-text-muted">
+              All caught up
+            </span>
           </div>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <NuxtLink v-for="link in quickLinks" :key="link.to" :to="link.to">
-            <Button variant="secondary" size="sm" :icon="link.icon">
-              {{ link.label }}
-            </Button>
-          </NuxtLink>
+        <div class="flex flex-col items-start gap-3 lg:items-end">
+          <div class="rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3 text-right">
+            <p class="text-2xl font-bold tabular-nums text-text-primary">{{ formattedTime }}</p>
+            <p class="text-[11px] text-text-muted">Local time</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <NuxtLink to="/tasks">
+              <Button size="sm" :icon="Plus">New Task</Button>
+            </NuxtLink>
+            <NuxtLink to="/notes">
+              <Button size="sm" variant="secondary" :icon="FileText">New Note</Button>
+            </NuxtLink>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
 
     <!-- Stats -->
-    <div class="hub-stagger mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <StatCard
-        label="Active Tasks"
-        :value="stats?.tasks.active ?? 0"
-        :icon="CheckSquare"
-        status="info"
-        :metadata="`${stats?.tasks.total ?? 0} total`"
-        :loading="pending"
-      />
-      <StatCard
-        label="Notes"
-        :value="stats?.notes.total ?? 0"
-        :icon="FileText"
-        status="default"
-        :metadata="`${stats?.notes.pinned ?? 0} pinned`"
-        :loading="pending"
-      />
-      <StatCard
-        label="Pending Emails"
-        :value="stats?.emails.pending ?? 0"
-        :icon="Mail"
-        status="warning"
-        :loading="pending"
-      />
-      <StatCard
-        label="Services Online"
-        :value="`${stats?.services.online ?? 0}/${stats?.services.total ?? 0}`"
-        :icon="Server"
-        status="success"
-        :loading="pending"
-      />
-    </div>
+    <section class="hub-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <NuxtLink to="/tasks" class="block">
+        <StatCard label="Active Tasks" :value="stats?.tasks.active ?? 0" :icon="CheckSquare" status="info" :metadata="`${stats?.tasks.total ?? 0} total in Supabase`" :loading="pending" />
+      </NuxtLink>
+      <NuxtLink to="/notes" class="block">
+        <StatCard label="Notes" :value="stats?.notes.total ?? 0" :icon="FileText" status="default" :metadata="`${stats?.notes.pinned ?? 0} pinned`" :loading="pending" />
+      </NuxtLink>
+      <NuxtLink to="/email-approvals" class="block">
+        <StatCard label="Pending Emails" :value="stats?.emails.pending ?? 0" :icon="Mail" status="warning" metadata="Awaiting your approval" :loading="pending" />
+      </NuxtLink>
+      <NuxtLink to="/services" class="block">
+        <StatCard label="Services Online" :value="`${stats?.services.online ?? 0}/${stats?.services.total ?? 0}`" :icon="Server" status="success" metadata="Homelab status" :loading="pending" />
+      </NuxtLink>
+    </section>
 
-    <!-- Content grid -->
-    <div class="grid gap-6 lg:grid-cols-2">
-      <Card padding variant="glass">
+    <!-- Bento grid -->
+    <section class="grid gap-6 lg:grid-cols-12">
+      <!-- Focus + quick add -->
+      <Card padding variant="glass" class="lg:col-span-7">
         <div class="mb-5 flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <div class="flex size-8 items-center justify-center rounded-lg hub-icon-glow-info text-info">
-              <CheckSquare :size="16" />
+            <div class="flex size-8 items-center justify-center rounded-lg hub-icon-glow-warning text-warning">
+              <AlertCircle :size="16" />
             </div>
-            <h3 class="font-semibold text-text-primary">Recent Tasks</h3>
+            <div>
+              <h3 class="font-semibold text-text-primary">Focus</h3>
+              <p class="text-xs text-text-muted">Urgent & due soon</p>
+            </div>
           </div>
-          <NuxtLink to="/tasks" class="hub-link inline-flex items-center gap-1">
-            View all <ArrowRight :size="14" />
+          <NuxtLink to="/tasks" class="hub-link inline-flex items-center gap-1 text-xs">
+            All tasks <ArrowRight :size="12" />
           </NuxtLink>
         </div>
-        <div v-if="!recentTasks?.length" class="rounded-xl border border-dashed border-white/[0.08] py-8 text-center text-sm text-text-muted">
-          No tasks yet — create your first one
+
+        <form class="mb-4 flex gap-2" @submit.prevent="createQuickTask">
+          <Input v-model="quickTask" placeholder="Quick add a task…" class="flex-1" />
+          <Button type="submit" :loading="creatingTask" :icon="Plus">Add</Button>
+        </form>
+
+        <div v-if="pending" class="space-y-2">
+          <Skeleton v-for="i in 3" :key="i" height="3rem" />
         </div>
-        <ul v-else class="space-y-2">
+        <ul v-else-if="dashboard?.focusTasks?.length" class="space-y-2">
           <li
-            v-for="task in recentTasks"
+            v-for="task in dashboard.focusTasks"
             :key="task.id"
-            class="group flex items-center justify-between rounded-xl border border-white/[0.04] bg-white/[0.02] px-4 py-3 transition-all hover:border-white/[0.08] hover:bg-white/[0.04]"
+            class="flex items-center justify-between gap-3 rounded-xl border border-white/[0.04] bg-white/[0.02] px-4 py-3"
           >
-            <span class="text-sm font-medium text-text-primary">{{ task.title }}</span>
-            <Badge :status="task.status === 'done' ? 'success' : task.priority === 'urgent' ? 'danger' : 'muted'">
-              {{ task.status }}
-            </Badge>
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium text-text-primary">{{ task.title }}</p>
+              <p class="text-xs text-text-muted">
+                <span v-if="task.due_date" class="inline-flex items-center gap-1">
+                  <Clock :size="11" /> Due {{ task.due_date }}
+                </span>
+                <span v-else>{{ task.project || 'No project' }}</span>
+              </p>
+            </div>
+            <Badge :status="priorityBadge(task.priority)">{{ task.priority }}</Badge>
           </li>
         </ul>
+        <div v-else class="rounded-xl border border-dashed border-white/[0.08] py-10 text-center">
+          <p class="text-sm text-text-muted">No urgent items — you're clear</p>
+          <NuxtLink to="/tasks" class="hub-link mt-2 inline-block text-xs">Create a task</NuxtLink>
+        </div>
       </Card>
 
-      <Card padding variant="glass">
+      <!-- Attention -->
+      <Card padding variant="glass" class="lg:col-span-5">
+        <div class="mb-5 flex items-center gap-2">
+          <div class="flex size-8 items-center justify-center rounded-lg hub-icon-glow text-accent">
+            <Mail :size="16" />
+          </div>
+          <div>
+            <h3 class="font-semibold text-text-primary">Needs Approval</h3>
+            <p class="text-xs text-text-muted">From n8n email workflows</p>
+          </div>
+        </div>
+        <div v-if="dashboard?.pendingApprovals?.length" class="space-y-2">
+          <NuxtLink
+            v-for="email in dashboard.pendingApprovals"
+            :key="email.id"
+            to="/email-approvals"
+            class="block rounded-xl border border-white/[0.04] bg-white/[0.02] p-3 transition-all hover:border-warning/20 hover:bg-warning/5"
+          >
+            <p class="truncate text-sm font-medium text-text-primary">{{ email.subject }}</p>
+            <p class="mt-0.5 truncate text-xs text-text-muted">{{ email.sender }}</p>
+          </NuxtLink>
+        </div>
+        <div v-else class="flex h-[calc(100%-3rem)] min-h-32 flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] text-center">
+          <Mail :size="24" class="mb-2 text-text-muted" />
+          <p class="text-sm text-text-muted">No pending emails</p>
+        </div>
+      </Card>
+
+      <!-- Activity feed -->
+      <Card padding variant="glass" class="lg:col-span-5">
         <div class="mb-5 flex items-center justify-between">
           <div class="flex items-center gap-2">
             <div class="flex size-8 items-center justify-center rounded-lg hub-icon-glow text-accent">
               <Activity :size="16" />
             </div>
-            <h3 class="font-semibold text-text-primary">Automation Events</h3>
+            <h3 class="font-semibold text-text-primary">Activity</h3>
           </div>
-          <NuxtLink to="/events" class="hub-link inline-flex items-center gap-1">
-            View all <ArrowRight :size="14" />
-          </NuxtLink>
+          <NuxtLink to="/events" class="hub-link text-xs">Events</NuxtLink>
         </div>
-        <div v-if="!recentEvents?.length" class="rounded-xl border border-dashed border-white/[0.08] py-8 text-center text-sm text-text-muted">
-          No events yet — n8n workflows will log here
-        </div>
-        <ul v-else class="space-y-2">
-          <li
-            v-for="event in recentEvents"
-            :key="event.id"
-            class="rounded-xl border border-white/[0.04] bg-white/[0.02] px-4 py-3 transition-all hover:border-white/[0.08] hover:bg-white/[0.04]"
+        <div v-if="dashboard?.activity?.length" class="relative space-y-0">
+          <div class="absolute left-[15px] top-2 bottom-2 w-px bg-white/[0.06]" />
+          <div
+            v-for="item in dashboard.activity"
+            :key="item.id"
+            class="relative flex gap-3 py-2.5 pl-1"
           >
-            <div class="flex items-center gap-2">
-              <Activity :size="14" class="text-accent" />
-              <span class="text-sm font-medium text-text-primary">{{ event.title }}</span>
+            <div
+              :class="cn(
+                'relative z-10 flex size-8 shrink-0 items-center justify-center rounded-lg',
+                item.type === 'task' ? 'hub-icon-glow-info text-info' : 'hub-icon-glow text-accent',
+              )"
+            >
+              <CheckSquare v-if="item.type === 'task'" :size="14" />
+              <Zap v-else :size="14" />
             </div>
-            <p class="mt-1 pl-5 text-xs text-text-muted">{{ event.source }} · {{ event.type }}</p>
-          </li>
-        </ul>
+            <div class="min-w-0 flex-1 pt-0.5">
+              <p class="truncate text-sm font-medium text-text-primary">{{ item.title }}</p>
+              <p class="text-xs text-text-muted">{{ item.subtitle }} · {{ formatRelative(item.at) }}</p>
+            </div>
+          </div>
+        </div>
+        <div v-else class="rounded-xl border border-dashed border-white/[0.08] py-10 text-center text-sm text-text-muted">
+          Activity will appear as you use the hub
+        </div>
       </Card>
 
-      <Card padding variant="glass" class="lg:col-span-2">
+      <!-- Projects -->
+      <Card padding variant="glass" class="lg:col-span-7">
+        <div class="mb-5 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div class="flex size-8 items-center justify-center rounded-lg hub-icon-glow-success text-success">
+              <FolderKanban :size="16" />
+            </div>
+            <h3 class="font-semibold text-text-primary">Projects</h3>
+          </div>
+          <NuxtLink to="/projects" class="hub-link text-xs">View all</NuxtLink>
+        </div>
+        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <NuxtLink
+            v-for="project in dashboard?.projects"
+            :key="project.id"
+            :to="`/tasks?project=${project.slug}`"
+            class="group rounded-xl border border-white/[0.04] bg-white/[0.02] p-3 transition-all hover:border-white/[0.1] hover:bg-white/[0.04]"
+          >
+            <div class="flex items-center gap-2">
+              <div class="size-2.5 rounded-full" :style="{ backgroundColor: project.color || '#7c6cf0' }" />
+              <span class="text-sm font-medium text-text-primary group-hover:text-accent transition-colors">{{ project.name }}</span>
+            </div>
+            <p class="mt-2 text-2xl font-bold text-text-primary">{{ project.active }}</p>
+            <p class="text-[11px] text-text-muted">{{ project.active }} active · {{ project.total }} total</p>
+          </NuxtLink>
+        </div>
+      </Card>
+
+      <!-- Pinned notes -->
+      <Card padding variant="glass" class="lg:col-span-4">
+        <div class="mb-5 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <Pin :size="16" class="text-accent" />
+            <h3 class="font-semibold text-text-primary">Pinned Notes</h3>
+          </div>
+          <NuxtLink to="/notes" class="hub-link text-xs">All notes</NuxtLink>
+        </div>
+        <ul v-if="dashboard?.pinnedNotes?.length" class="space-y-2">
+          <li v-for="note in dashboard.pinnedNotes" :key="note.id">
+            <NuxtLink
+              :to="`/notes/${note.id}`"
+              class="block rounded-xl border border-white/[0.04] bg-white/[0.02] p-3 transition-all hover:border-accent/20 hover:bg-accent/5"
+            >
+              <p class="truncate text-sm font-medium text-text-primary">{{ note.title }}</p>
+              <p class="mt-1 line-clamp-2 text-xs text-text-muted">{{ note.content || 'Empty' }}</p>
+            </NuxtLink>
+          </li>
+        </ul>
+        <div v-else class="rounded-xl border border-dashed border-white/[0.08] py-8 text-center text-sm text-text-muted">
+          Pin notes for quick access
+        </div>
+      </Card>
+
+      <!-- Homelab -->
+      <Card padding variant="glass" class="lg:col-span-8">
         <div class="mb-5 flex items-center justify-between">
           <div class="flex items-center gap-2">
             <div class="flex size-8 items-center justify-center rounded-lg hub-icon-glow-success text-success">
               <Server :size="16" />
             </div>
-            <h3 class="font-semibold text-text-primary">Homelab Services</h3>
+            <h3 class="font-semibold text-text-primary">Homelab Launcher</h3>
           </div>
-          <NuxtLink to="/services" class="hub-link inline-flex items-center gap-1">
-            Manage <ArrowRight :size="14" />
-          </NuxtLink>
+          <NuxtLink to="/services" class="hub-link text-xs">Manage</NuxtLink>
         </div>
-        <div v-if="services?.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div v-if="dashboard?.services?.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <a
-            v-for="service in services"
+            v-for="service in dashboard.services"
             :key="service.id"
             :href="service.url"
             target="_blank"
             rel="noopener noreferrer"
-            class="group flex items-center gap-3 rounded-xl border border-white/[0.04] bg-white/[0.02] p-4 transition-all hover:border-accent/20 hover:bg-accent/5 hover:shadow-[0_0_24px_-8px] hover:shadow-accent/20"
+            class="group flex items-center gap-3 rounded-xl border border-white/[0.04] bg-white/[0.02] p-4 transition-all hover:border-accent/20 hover:bg-accent/5"
           >
-            <Badge
-              :status="service.status === 'online' ? 'success' : service.status === 'degraded' ? 'warning' : 'danger'"
-              dot
-            >
+            <Badge :status="service.status === 'online' ? 'success' : service.status === 'degraded' ? 'warning' : 'danger'" dot>
               {{ service.status }}
             </Badge>
             <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-medium text-text-primary group-hover:text-accent transition-colors">{{ service.name }}</p>
+              <p class="truncate text-sm font-medium text-text-primary">{{ service.name }}</p>
               <p class="truncate text-xs text-text-muted">{{ service.url }}</p>
             </div>
+            <ExternalLink :size="14" class="shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-100" />
           </a>
         </div>
-        <EmptyState
-          v-else
-          title="No services configured"
-          description="Add homelab services to monitor them from your dashboard"
-          :icon="Server"
-        />
+        <EmptyState v-else title="No services yet" description="Add n8n, Plex, or any homelab tool" :icon="Server">
+          <template #action>
+            <NuxtLink to="/services"><Button size="sm" :icon="Plus">Add Service</Button></NuxtLink>
+          </template>
+        </EmptyState>
       </Card>
-    </div>
+
+      <!-- Module launcher -->
+      <Card padding variant="glass" class="lg:col-span-4">
+        <h3 class="mb-4 font-semibold text-text-primary">Modules</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <NuxtLink
+            v-for="mod in modules"
+            :key="mod.to"
+            :to="mod.to"
+            class="group rounded-xl border border-white/[0.04] bg-white/[0.02] p-3 transition-all hover:border-white/[0.1] hover:bg-white/[0.04]"
+          >
+            <div
+              class="mb-2 flex size-8 items-center justify-center rounded-lg"
+              :style="{ backgroundColor: `${mod.color}18`, color: mod.color }"
+            >
+              <component :is="mod.icon" :size="16" />
+            </div>
+            <p class="text-sm font-medium text-text-primary">{{ mod.name }}</p>
+            <p class="text-[10px] text-text-muted">{{ mod.desc }}</p>
+          </NuxtLink>
+        </div>
+      </Card>
+    </section>
   </div>
 </template>
