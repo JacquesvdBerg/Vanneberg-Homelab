@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Component } from 'vue'
 import type { ComponentSize } from '#shared/types/ui'
 
 interface Props {
@@ -9,10 +10,12 @@ interface Props {
   icon?: Component
   type?: string
   placeholder?: string
-  modelValue?: string | number
+  name?: string
+  autocomplete?: string
+  id?: string
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   size: 'md',
   variant: 'default',
   disabled: false,
@@ -20,8 +23,10 @@ withDefaults(defineProps<Props>(), {
   type: 'text',
 })
 
+const model = defineModel<string | number>({ default: '' })
+
 const emit = defineEmits<{
-  'update:modelValue': [value: string]
+  change: [value: string]
 }>()
 
 const sizeClasses: Record<ComponentSize, string> = {
@@ -29,6 +34,12 @@ const sizeClasses: Record<ComponentSize, string> = {
   sm: 'h-8 px-3 text-sm',
   md: 'h-10 px-3.5 text-sm',
   lg: 'h-11 px-4 text-base',
+}
+
+function syncValue(event: Event) {
+  const value = (event.target as HTMLInputElement).value
+  model.value = value
+  emit('change', value)
 }
 </script>
 
@@ -38,9 +49,12 @@ const sizeClasses: Record<ComponentSize, string> = {
       <component :is="icon" :size="16" />
     </div>
     <input
+      :id="id"
+      :name="name"
       :type="type"
-      :value="modelValue"
+      :value="model"
       :placeholder="placeholder"
+      :autocomplete="autocomplete"
       :disabled="disabled || loading"
       :class="cn(
         'w-full rounded-xl border bg-surface-2/60 text-text-primary placeholder:text-text-muted backdrop-blur-sm',
@@ -50,7 +64,8 @@ const sizeClasses: Record<ComponentSize, string> = {
         icon ? 'pl-10' : '',
         sizeClasses[size],
       )"
-      @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
+      @input="syncValue"
+      @change="syncValue"
     >
   </div>
 </template>

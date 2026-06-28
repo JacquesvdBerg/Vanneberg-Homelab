@@ -14,7 +14,15 @@ export function useAuth() {
   }
 
   async function signIn(email: string, password: string) {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    const trimmedEmail = email.trim()
+    if (!trimmedEmail || !password) {
+      throw new Error('Email and password are required')
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: trimmedEmail,
+      password,
+    })
     if (error) throw error
     user.value = data.user
     return data

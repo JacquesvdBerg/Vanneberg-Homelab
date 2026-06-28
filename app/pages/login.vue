@@ -11,15 +11,48 @@ const password = ref('')
 const error = ref('')
 const loading = ref(false)
 
-async function handleSubmit() {
+function readFormValues(form: HTMLFormElement) {
+  const data = new FormData(form)
+  return {
+    email: String(data.get('email') ?? email.value).trim(),
+    password: String(data.get('password') ?? password.value),
+  }
+}
+
+async function handleSubmit(event: Event) {
   error.value = ''
   loading.value = true
+
+  const form = event.target as HTMLFormElement
+  const { email: emailValue, password: passwordValue } = readFormValues(form)
+
+  if (!emailValue) {
+    error.value = 'Please enter your email address.'
+    loading.value = false
+    return
+  }
+
+  if (!passwordValue) {
+    error.value = 'Please enter your password.'
+    loading.value = false
+    return
+  }
+
   try {
-    await signIn(email.value, password.value)
+    await signIn(emailValue, passwordValue)
     await navigateTo('/')
   }
   catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : 'Sign in failed'
+    const message = e instanceof Error ? e.message : 'Sign in failed'
+    if (message.toLowerCase().includes('invalid login credentials')) {
+      error.value = 'Invalid email or password. Check your credentials and try again.'
+    }
+    else if (message.toLowerCase().includes('email not confirmed')) {
+      error.value = 'Your email is not confirmed yet. Check your inbox or confirm the user in Supabase.'
+    }
+    else {
+      error.value = message
+    }
   }
   finally {
     loading.value = false
@@ -40,14 +73,28 @@ async function handleSubmit() {
       <p class="mt-2 text-sm text-text-secondary">Your private productivity & homelab OS</p>
     </div>
 
-    <form class="space-y-5" @submit.prevent="handleSubmit">
+    <form class="space-y-5" autocomplete="on" @submit.prevent="handleSubmit">
       <div>
-        <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-muted">Email</label>
-        <Input v-model="email" type="email" placeholder="jacques@example.com" />
+        <label for="email" class="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-muted">Email</label>
+        <Input
+          id="email"
+          v-model="email"
+          name="email"
+          type="email"
+          autocomplete="email"
+          placeholder="jacques@visionlink.co.za"
+        />
       </div>
       <div>
-        <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-muted">Password</label>
-        <Input v-model="password" type="password" placeholder="••••••••" />
+        <label for="password" class="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-muted">Password</label>
+        <Input
+          id="password"
+          v-model="password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          placeholder="••••••••"
+        />
       </div>
 
       <div
