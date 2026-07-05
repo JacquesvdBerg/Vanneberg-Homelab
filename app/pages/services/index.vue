@@ -5,6 +5,17 @@ import type { HomelabService } from '#shared/types/database'
 definePageMeta({ middleware: 'auth' })
 
 const { data: services, refresh, pending } = await useFetch<HomelabService[]>('/api/services')
+
+onMounted(async () => {
+  try {
+    await $fetch('/api/services/health')
+    await refresh()
+  }
+  catch {
+    // SSH may not be configured yet
+  }
+})
+
 const showModal = ref(false)
 const editing = ref<HomelabService | null>(null)
 const saving = ref(false)
@@ -12,20 +23,13 @@ const saving = ref(false)
 const form = ref({
   name: '',
   url: '',
-  status: 'unknown',
   description: '',
+  container_name: '',
 })
-
-const statusOptions = [
-  { label: 'Online', value: 'online' },
-  { label: 'Offline', value: 'offline' },
-  { label: 'Degraded', value: 'degraded' },
-  { label: 'Unknown', value: 'unknown' },
-]
 
 function openCreate() {
   editing.value = null
-  form.value = { name: '', url: '', status: 'unknown', description: '' }
+  form.value = { name: '', url: '', description: '', container_name: '' }
   showModal.value = true
 }
 
@@ -33,9 +37,9 @@ function openEdit(service: HomelabService) {
   editing.value = service
   form.value = {
     name: service.name,
-    url: service.url,
-    status: service.status,
+    url: service.url || '',
     description: service.description || '',
+    container_name: service.container_name || '',
   }
   showModal.value = true
 }
@@ -44,9 +48,9 @@ async function saveService() {
   saving.value = true
   const payload = {
     name: form.value.name,
-    url: form.value.url,
-    status: form.value.status,
+    url: form.value.url.trim() || null,
     description: form.value.description || null,
+    container_name: form.value.container_name.trim() || null,
   }
 
   try {
@@ -99,7 +103,9 @@ function statusBadge(status: string) {
               <Badge :status="statusBadge(service.status)" dot>{{ service.status }}</Badge>
             </div>
             <p v-if="service.description" class="mt-1 text-sm text-text-muted">{{ service.description }}</p>
+            <p v-if="service.container_name" class="mt-1 font-mono text-xs text-text-muted">{{ service.container_name }}</p>
             <a
+              v-if="service.url"
               :href="service.url"
               target="_blank"
               rel="noopener noreferrer"
@@ -134,12 +140,13 @@ function statusBadge(status: string) {
           <Input v-model="form.name" placeholder="n8n" />
         </div>
         <div>
-          <label class="mb-1.5 block text-sm text-text-secondary">URL</label>
+          <label class="mb-1.5 block text-sm text-text-secondary">URL <span class="text-text-muted">(optional)</span></label>
           <Input v-model="form.url" placeholder="https://n8n.local" />
         </div>
         <div>
-          <label class="mb-1.5 block text-sm text-text-secondary">Status</label>
-          <Select v-model="form.status" :options="statusOptions" />
+          <label class="mb-1.5 block text-sm text-text-secondary">Docker container name</label>
+          <Input v-model="form.container_name" placeholder="n8n" />
+          <p class="mt-1 text-xs text-text-muted">Matched against `docker ps` on your server via SSH. Falls back to service name if empty.</p>
         </div>
         <div>
           <label class="mb-1.5 block text-sm text-text-secondary">Description</label>

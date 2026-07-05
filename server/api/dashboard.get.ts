@@ -1,4 +1,4 @@
-import type { AutomationEvent, EmailApproval, HomelabService, Note, Project, Task } from '#shared/types/database'
+import type { AutomationEvent, EmailApproval, HomelabService, Invoice, InvoiceWithClient, Note, Project, Task } from '#shared/types/database'
 
 export default defineEventHandler(async (event) => {
   const user = await requireAuth(event)
@@ -7,6 +7,13 @@ export default defineEventHandler(async (event) => {
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
   const today = new Date().toISOString().split('T')[0]
 
+  await supabase
+    .from('invoices')
+    .update({ status: 'overdue' })
+    .eq('user_id', userId)
+    .eq('status', 'sent')
+    .lt('due_date', today)
+
   const [
     { count: taskTotal },
     { count: activeTasks },
@@ -14,11 +21,14 @@ export default defineEventHandler(async (event) => {
     { count: pinnedNotesCount },
     { count: pendingEmails },
     { count: recentEventsCount },
+    { count: unpaidInvoices },
+    { count: draftInvoices },
     { data: services },
     { data: recentTasks },
     { data: recentEvents },
     { data: pinnedNotes },
     { data: pendingApprovals },
+    { data: unpaidInvoiceRows },
     { data: projects },
     { data: allTasks },
     { data: urgentTasks },
@@ -29,11 +39,14 @@ export default defineEventHandler(async (event) => {
     supabase.from('notes').select('*', { count: 'exact', head: true }).eq('user_id', userId).eq('pinned', true),
     supabase.from('email_approvals').select('*', { count: 'exact', head: true }).eq('user_id', userId).eq('status', 'pending'),
     supabase.from('automation_events').select('*', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', sevenDaysAgo),
+    supabase.from('invoices').select('*', { count: 'exact', head: true }).eq('user_id', userId).in('status', ['sent', 'overdue']),
+    supabase.from('invoices').select('*', { count: 'exact', head: true }).eq('user_id', userId).eq('status', 'draft'),
     supabase.from('homelab_services').select('*').eq('user_id', userId).order('name'),
     supabase.from('tasks').select('*').eq('user_id', userId).order('updated_at', { ascending: false }).limit(6),
     supabase.from('automation_events').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(6),
     supabase.from('notes').select('*').eq('user_id', userId).eq('pinned', true).order('updated_at', { ascending: false }).limit(4),
     supabase.from('email_approvals').select('*').eq('user_id', userId).eq('status', 'pending').order('created_at', { ascending: false }).limit(3),
+    supabase.from('invoices').select('*, client:hosting_clients(*)').eq('user_id', userId).in('status', ['sent', 'overdue', 'draft', 'pending_approval']).order('due_date', { ascending: true, nullsFirst: false }).limit(5),
     supabase.from('projects').select('*').order('name'),
     supabase.from('tasks').select('*').eq('user_id', userId),
     supabase.from('tasks').select('*').eq('user_id', userId).in('status', ['todo', 'in_progress']).or(`priority.eq.urgent,due_date.lte.${today}`).order('due_date', { ascending: true, nullsFirst: false }).limit(5),
@@ -78,12 +91,17 @@ export default defineEventHandler(async (event) => {
         total: services?.length ?? 0,
         online: services?.filter((s: HomelabService) => s.status === 'online').length ?? 0,
       },
+      invoices: {
+        unpaid: unpaidInvoices ?? 0,
+        draft: draftInvoices ?? 0,
+      },
     },
     focusTasks: (urgentTasks ?? []) as Task[],
     recentTasks: (recentTasks ?? []) as Task[],
     recentEvents: (recentEvents ?? []) as AutomationEvent[],
     pinnedNotes: (pinnedNotes ?? []) as Note[],
     pendingApprovals: (pendingApprovals ?? []) as EmailApproval[],
+    hostingInvoices: (unpaidInvoiceRows ?? []) as InvoiceWithClient[],
     services: (services ?? []) as HomelabService[],
     projects: projectStats,
     activity,

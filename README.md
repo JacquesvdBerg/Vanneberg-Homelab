@@ -44,9 +44,27 @@ cp .env.example .env
 
 Fill in your Supabase anon key and service role key from the [Supabase dashboard](https://supabase.com/dashboard).
 
-### 3. Apply database migration
+### 3. Link Supabase and apply migrations
 
-Run the SQL in `supabase/migrations/001_initial_schema.sql` against your Supabase project (SQL Editor or CLI).
+You’re already logged into the Supabase CLI on this machine. The project is linked to **vanneberg-homelab** (`iypqcjkkafttiyvaaxta`).
+
+```bash
+# First time on a new machine:
+npx supabase login          # opens browser
+npm run db:link             # link to vanneberg-homelab
+
+# Push new migrations after editing supabase/migrations/
+npm run db:push
+
+# Check local vs remote migration status
+npm run db:status
+```
+
+If the database already has tables but migration history is empty, baseline with:
+
+```bash
+npx supabase migration repair --status applied --linked 001 002 003 004 005
+```
 
 ### 4. Create a user
 
@@ -61,6 +79,8 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000).
 
 ## API (n8n Integration)
+
+Full developer reference: **[docs/API.md](docs/API.md)** · **Live docs:** `/docs` · **OpenAPI spec:** `/openapi.yaml`
 
 All endpoints support session auth (browser) or API key auth for n8n.
 

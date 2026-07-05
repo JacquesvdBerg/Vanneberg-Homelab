@@ -36,3 +36,23 @@ export function handleZodError(error: unknown) {
   }
   throw error
 }
+
+export function isApiKeyAuth(event: H3Event): boolean {
+  const config = useRuntimeConfig(event)
+  const apiKey = getHeader(event, 'x-api-key')
+  return Boolean(apiKey && config.n8nApiKey && apiKey === config.n8nApiKey)
+}
+
+export async function requireApiKeyAuth(event: H3Event): Promise<User> {
+  if (!isApiKeyAuth(event)) {
+    throw createError({ statusCode: 401, statusMessage: 'Valid x-api-key header required' })
+  }
+  return requireAuth(event)
+}
+
+export function getAuthorizedSupabase(event: H3Event) {
+  if (isApiKeyAuth(event)) {
+    return serverSupabaseServiceRole(event)
+  }
+  return serverSupabaseClient(event)
+}

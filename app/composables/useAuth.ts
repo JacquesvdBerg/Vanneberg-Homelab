@@ -34,9 +34,15 @@ export function useAuth() {
     await navigateTo('/login')
   }
 
-  supabase.auth.onAuthStateChange((_event, session) => {
-    user.value = session?.user ?? null
-  })
+  if (import.meta.client) {
+    const subscribed = useState('auth-subscribed', () => false)
+    if (!subscribed.value) {
+      subscribed.value = true
+      supabase.auth.onAuthStateChange((_event, session) => {
+        user.value = session?.user ?? null
+      })
+    }
+  }
 
   return {
     user,

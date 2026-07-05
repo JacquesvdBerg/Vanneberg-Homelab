@@ -13,6 +13,10 @@ export default defineNuxtConfig({
   runtimeConfig: {
     supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
     n8nApiKey: process.env.N8N_API_KEY || '',
+    homelabSshHost: process.env.HOMELAB_SSH_HOST || '',
+    homelabSshPort: process.env.HOMELAB_SSH_PORT || '22',
+    homelabSshUser: process.env.HOMELAB_SSH_USER || '',
+    homelabSshPrivateKey: process.env.HOMELAB_SSH_PRIVATE_KEY || '',
     public: {
       supabaseUrl: process.env.NUXT_PUBLIC_SUPABASE_URL || 'https://iypqcjkkafttiyvaaxta.supabase.co',
       supabaseKey: process.env.NUXT_PUBLIC_SUPABASE_ANON_KEY || '',
@@ -41,5 +45,16 @@ export default defineNuxtConfig({
 
   typescript: {
     strict: true,
+  },
+
+  components: [
+    {
+      path: '~/components/ui',
+      pathPrefix: false,
+    },
+  ],
+
+  routeRules: {
+    '/docs': { ssr: false },
   },
 })

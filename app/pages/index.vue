@@ -13,13 +13,18 @@ import {
   ExternalLink,
   Clock,
   AlertCircle,
-  Sparkles,
+  Receipt,
 } from '@lucide/vue'
 
 definePageMeta({ middleware: 'auth' })
 
 const { user } = useAuth()
 const { data: dashboard, pending, refresh } = await useFetch('/api/dashboard')
+const { data: health } = useFetch('/api/services/health', {
+  server: false,
+  lazy: true,
+  refreshInterval: 60_000,
+})
 
 const quickTask = ref('')
 const creatingTask = ref(false)
@@ -52,14 +57,29 @@ const formattedDate = computed(() =>
 )
 
 const stats = computed(() => dashboard.value?.stats)
-const attentionCount = computed(() =>
-  (stats.value?.emails.pending ?? 0) + (dashboard.value?.focusTasks?.length ?? 0),
-)
+
+const servicesOnline = computed(() => {
+  if (health.value?.services?.length) {
+    return health.value.services.filter(s => s.status === 'online').length
+  }
+  return stats.value?.services.online ?? 0
+})
+
+const liveServices = computed(() => {
+  const services = dashboard.value?.services ?? []
+  const healthMap = new Map(health.value?.services?.map(s => [s.id, s.status]) ?? [])
+  if (!healthMap.size) return services
+  return services.map(service => ({
+    ...service,
+    status: healthMap.get(service.id) ?? service.status,
+  }))
+})
 
 const modules = [
   { name: 'Tasks', desc: 'Manage work', to: '/tasks', icon: CheckSquare, color: '#60a5fa' },
   { name: 'Notes', desc: 'Markdown docs', to: '/notes', icon: FileText, color: '#9b8ef5' },
   { name: 'Emails', desc: 'Approve drafts', to: '/email-approvals', icon: Mail, color: '#fbbf24' },
+  { name: 'Hosting', desc: 'VisionLink billing', to: '/hosting', icon: Receipt, color: '#6366f1' },
   { name: 'Projects', desc: '5 ventures', to: '/projects', icon: FolderKanban, color: '#34d399' },
   { name: 'Events', desc: 'n8n log', to: '/events', icon: Zap, color: '#f472b6' },
   { name: 'Services', desc: 'Homelab', to: '/services', icon: Server, color: '#22d3ee' },
@@ -79,6 +99,17 @@ async function createQuickTask() {
   finally {
     creatingTask.value = false
   }
+}
+
+function formatMoney(amount: number) {
+  return new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(amount)
+}
+
+function invoiceBadge(status: string) {
+  const map: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'muted'> = {
+    draft: 'muted', pending_approval: 'warning', sent: 'info', paid: 'success', overdue: 'danger',
+  }
+  return map[status] ?? 'muted'
 }
 
 function priorityBadge(priority: string) {
@@ -105,40 +136,39 @@ function formatRelative(date: string) {
     <section class="relative overflow-hidden rounded-2xl border border-white/[0.06] hub-glass">
       <div class="absolute -right-20 -top-20 size-64 rounded-full bg-accent/15 blur-3xl" />
       <div class="absolute -bottom-24 left-1/4 size-56 rounded-full bg-info/10 blur-3xl" />
-      <div class="relative grid gap-6 p-6 lg:grid-cols-[1fr_auto] lg:p-8">
-        <div>
-          <div class="flex flex-wrap items-center gap-3">
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-accent">
-              <Sparkles :size="12" />
-              Command Center
-            </span>
-            <span class="text-xs text-text-muted">{{ formattedDate }}</span>
-          </div>
-          <h1 class="mt-3 text-3xl font-bold tracking-tight lg:text-4xl">
+      <div class="relative flex flex-col gap-6 p-6 sm:flex-row sm:items-start sm:justify-between lg:p-8">
+        <div class="min-w-0">
+          <h1 class="text-3xl font-bold tracking-tight lg:text-4xl">
             <span class="text-text-secondary">{{ greeting }}, </span>
             <span class="hub-gradient-text">{{ displayName }}</span>
           </h1>
-          <p class="mt-2 max-w-xl text-sm leading-relaxed text-text-secondary">
-            Everything flows through Supabase — tasks, notes, emails, automations, and homelab services live in your private database.
-          </p>
-          <div class="mt-4 flex flex-wrap gap-2">
-            <span class="inline-flex items-center gap-1.5 rounded-lg bg-success/10 px-2.5 py-1 text-[11px] font-medium text-success">
-              <span class="size-1.5 rounded-full bg-success shadow-[0_0_6px_1px] shadow-success/50" />
-              Hub online
-            </span>
-            <span v-if="attentionCount > 0" class="inline-flex items-center gap-1.5 rounded-lg bg-warning/10 px-2.5 py-1 text-[11px] font-medium text-warning">
-              <AlertCircle :size="12" />
-              {{ attentionCount }} need attention
-            </span>
-            <span v-else class="inline-flex items-center gap-1.5 rounded-lg bg-white/[0.04] px-2.5 py-1 text-[11px] text-text-muted">
-              All caught up
+          <div v-if="health?.configured" class="mt-3">
+            <span
+              :class="cn(
+                'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium',
+                health.hubStatus === 'online' && 'bg-success/10 text-success',
+                health.hubStatus === 'degraded' && 'bg-warning/10 text-warning',
+                health.hubStatus === 'offline' && 'bg-danger/10 text-danger',
+                health.hubStatus === 'unknown' && 'bg-white/[0.04] text-text-muted',
+              )"
+            >
+              <span
+                :class="cn(
+                  'size-1.5 rounded-full',
+                  health.hubStatus === 'online' && 'bg-success shadow-[0_0_6px_1px] shadow-success/50',
+                  health.hubStatus === 'degraded' && 'bg-warning shadow-[0_0_6px_1px] shadow-warning/50',
+                  health.hubStatus === 'offline' && 'bg-danger shadow-[0_0_6px_1px] shadow-danger/50',
+                  health.hubStatus === 'unknown' && 'bg-text-muted',
+                )"
+              />
+              {{ health.summary }}
             </span>
           </div>
         </div>
-        <div class="flex flex-col items-start gap-3 lg:items-end">
-          <div class="rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3 text-right">
+        <div class="flex shrink-0 flex-col gap-3 sm:items-end">
+          <div class="rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3 sm:text-right">
             <p class="text-2xl font-bold tabular-nums text-text-primary">{{ formattedTime }}</p>
-            <p class="text-[11px] text-text-muted">Local time</p>
+            <p class="text-[11px] text-text-muted">{{ formattedDate }}</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <NuxtLink to="/tasks">
@@ -153,7 +183,7 @@ function formatRelative(date: string) {
     </section>
 
     <!-- Stats -->
-    <section class="hub-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section class="hub-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
       <NuxtLink to="/tasks" class="block">
         <StatCard label="Active Tasks" :value="stats?.tasks.active ?? 0" :icon="CheckSquare" status="info" :metadata="`${stats?.tasks.total ?? 0} total in Supabase`" :loading="pending" />
       </NuxtLink>
@@ -163,8 +193,11 @@ function formatRelative(date: string) {
       <NuxtLink to="/email-approvals" class="block">
         <StatCard label="Pending Emails" :value="stats?.emails.pending ?? 0" :icon="Mail" status="warning" metadata="Awaiting your approval" :loading="pending" />
       </NuxtLink>
+      <NuxtLink to="/hosting" class="block">
+        <StatCard label="Unpaid Invoices" :value="stats?.invoices.unpaid ?? 0" :icon="Receipt" status="warning" :metadata="`${stats?.invoices.draft ?? 0} drafts ready`" :loading="pending" />
+      </NuxtLink>
       <NuxtLink to="/services" class="block">
-        <StatCard label="Services Online" :value="`${stats?.services.online ?? 0}/${stats?.services.total ?? 0}`" :icon="Server" status="success" metadata="Homelab status" :loading="pending" />
+        <StatCard label="Services Online" :value="`${servicesOnline}/${stats?.services.total ?? 0}`" :icon="Server" status="success" metadata="Live from docker ps" :loading="pending" />
       </NuxtLink>
     </section>
 
@@ -227,7 +260,7 @@ function formatRelative(date: string) {
           </div>
           <div>
             <h3 class="font-semibold text-text-primary">Needs Approval</h3>
-            <p class="text-xs text-text-muted">From n8n email workflows</p>
+            <p class="text-xs text-text-muted">Hosting invoices & n8n drafts</p>
           </div>
         </div>
         <div v-if="dashboard?.pendingApprovals?.length" class="space-y-2">
@@ -241,9 +274,42 @@ function formatRelative(date: string) {
             <p class="mt-0.5 truncate text-xs text-text-muted">{{ email.sender }}</p>
           </NuxtLink>
         </div>
-        <div v-else class="flex h-[calc(100%-3rem)] min-h-32 flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] text-center">
+        <div v-else class="flex min-h-32 flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] text-center">
           <Mail :size="24" class="mb-2 text-text-muted" />
           <p class="text-sm text-text-muted">No pending emails</p>
+        </div>
+      </Card>
+
+      <!-- VisionLink billing -->
+      <Card padding variant="glass" class="lg:col-span-12">
+        <div class="mb-5 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div class="flex size-8 items-center justify-center rounded-lg hub-icon-glow text-accent">
+              <Receipt :size="16" />
+            </div>
+            <div>
+              <h3 class="font-semibold text-text-primary">VisionLink Hosting</h3>
+              <p class="text-xs text-text-muted">Invoices & payment tracking</p>
+            </div>
+          </div>
+          <NuxtLink to="/hosting" class="hub-link text-xs">Manage billing</NuxtLink>
+        </div>
+        <div v-if="dashboard?.hostingInvoices?.length" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <NuxtLink
+            v-for="invoice in dashboard.hostingInvoices"
+            :key="invoice.id"
+            to="/hosting"
+            class="flex items-center justify-between gap-3 rounded-xl border border-white/[0.04] bg-white/[0.02] p-3 transition-all hover:border-accent/20 hover:bg-accent/5"
+          >
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium text-text-primary">{{ invoice.client?.company || invoice.client?.name }}</p>
+              <p class="text-xs text-text-muted">{{ invoice.period }} · {{ formatMoney(Number(invoice.amount)) }}</p>
+            </div>
+            <Badge :status="invoiceBadge(invoice.status)">{{ invoice.status.replace('_', ' ') }}</Badge>
+          </NuxtLink>
+        </div>
+        <div v-else class="rounded-xl border border-dashed border-white/[0.08] py-8 text-center text-sm text-text-muted">
+          No open invoices — <NuxtLink to="/hosting" class="hub-link">add clients & generate</NuxtLink>
         </div>
       </Card>
 
@@ -349,24 +415,26 @@ function formatRelative(date: string) {
           </div>
           <NuxtLink to="/services" class="hub-link text-xs">Manage</NuxtLink>
         </div>
-        <div v-if="dashboard?.services?.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <a
-            v-for="service in dashboard.services"
+        <div v-if="liveServices.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <component
+            :is="service.url ? 'a' : 'div'"
+            v-for="service in liveServices"
             :key="service.id"
-            :href="service.url"
-            target="_blank"
-            rel="noopener noreferrer"
+            :href="service.url || undefined"
+            :target="service.url ? '_blank' : undefined"
+            :rel="service.url ? 'noopener noreferrer' : undefined"
             class="group flex items-center gap-3 rounded-xl border border-white/[0.04] bg-white/[0.02] p-4 transition-all hover:border-accent/20 hover:bg-accent/5"
+            :class="!service.url && 'cursor-default'"
           >
             <Badge :status="service.status === 'online' ? 'success' : service.status === 'degraded' ? 'warning' : 'danger'" dot>
               {{ service.status }}
             </Badge>
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-medium text-text-primary">{{ service.name }}</p>
-              <p class="truncate text-xs text-text-muted">{{ service.url }}</p>
+              <p class="truncate text-xs text-text-muted">{{ service.url || service.container_name || 'No URL' }}</p>
             </div>
-            <ExternalLink :size="14" class="shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-100" />
-          </a>
+            <ExternalLink v-if="service.url" :size="14" class="shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-100" />
+          </component>
         </div>
         <EmptyState v-else title="No services yet" description="Add n8n, Plex, or any homelab tool" :icon="Server">
           <template #action>

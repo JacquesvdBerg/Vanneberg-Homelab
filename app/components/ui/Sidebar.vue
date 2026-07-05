@@ -8,16 +8,19 @@ import {
   Zap,
   Server,
   Hexagon,
+  Receipt,
 } from '@lucide/vue'
 
 const route = useRoute()
 const config = useRuntimeConfig()
+const { isOpen, close } = useSidebar()
 
 const navigation = [
   { name: 'Dashboard', to: '/', icon: LayoutDashboard },
   { name: 'Tasks', to: '/tasks', icon: CheckSquare },
   { name: 'Notes', to: '/notes', icon: FileText },
   { name: 'Email Approvals', to: '/email-approvals', icon: Mail },
+  { name: 'VisionLink Hosting', to: '/hosting', icon: Receipt },
   { name: 'Projects', to: '/projects', icon: FolderKanban },
   { name: 'Automation Events', to: '/events', icon: Zap },
   { name: 'Homelab Services', to: '/services', icon: Server },
@@ -27,10 +30,31 @@ function isActive(path: string) {
   if (path === '/') return route.path === '/'
   return route.path.startsWith(path)
 }
+
+watch(() => route.fullPath, () => close())
 </script>
 
 <template>
-  <aside class="relative z-20 flex h-full w-64 shrink-0 flex-col border-r border-white/[0.06] hub-glass-strong">
+  <!-- Mobile backdrop -->
+  <Transition
+    enter-active-class="transition-opacity duration-300"
+    enter-from-class="opacity-0"
+    leave-active-class="transition-opacity duration-200"
+    leave-to-class="opacity-0"
+  >
+    <div
+      v-if="isOpen"
+      class="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"
+      @click="close"
+    />
+  </Transition>
+
+  <aside
+    :class="cn(
+      'fixed inset-y-0 left-0 z-40 flex h-full w-64 shrink-0 flex-col border-r border-white/[0.06] hub-glass-strong transition-transform duration-300 ease-out lg:relative lg:z-20 lg:translate-x-0',
+      isOpen ? 'translate-x-0' : '-translate-x-full',
+    )"
+  >
     <div class="flex h-16 items-center gap-3 border-b border-white/[0.06] px-5">
       <div class="relative flex size-9 items-center justify-center rounded-xl hub-btn-primary text-white shadow-lg">
         <Hexagon :size="18" />
