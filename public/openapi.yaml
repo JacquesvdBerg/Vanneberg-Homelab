@@ -1,0 +1,1108 @@
+openapi: 3.0.3
+info:
+  title: Vanneberg Hub API
+  description: |
+    REST API for the Vanneberg Hub productivity and homelab platform.
+
+    ## Authentication
+
+    All endpoints require authentication via one of:
+
+    1. **API key** (recommended for n8n, scripts, integrations)
+       - Header: `x-api-key: <N8N_API_KEY>`
+       - Acts as the first Supabase user in the system.
+
+    2. **Browser session** (web UI)
+       - Supabase Auth session cookie after login.
+
+    ## Errors
+
+    | Status | Meaning |
+    |--------|---------|
+    | 400 | Validation failed (Zod). Response `data` may contain issue details. |
+    | 401 | Missing or invalid auth |
+    | 404 | Resource not found |
+    | 500 | Server or database error |
+
+    ## Base URL
+
+    - Local: `http://localhost:3000`
+    - Production: your deployed hub URL
+  version: 1.0.0
+  contact:
+    name: Jacques Vanneberg
+
+servers:
+  - url: /
+    description: Current host (auto — use this when deployed)
+  - url: http://localhost:3000
+    description: Local development
+
+security:
+  - ApiKeyAuth: []
+  - SessionAuth: []
+
+tags:
+  - name: Dashboard
+    description: Aggregated dashboard data
+  - name: Tasks
+    description: Task management
+  - name: Notes
+    description: Markdown notes
+  - name: Email Approvals
+    description: n8n email draft approvals
+  - name: Projects
+    description: Project ventures (read-only)
+  - name: Events
+    description: Automation event log
+  - name: Services
+    description: Homelab service registry and health
+  - name: Hosting
+    description: VisionLink hosting clients and invoices
+
+paths:
+  /api/dashboard:
+    get:
+      tags: [Dashboard]
+      summary: Get dashboard payload
+      description: Returns stats, focus tasks, recent activity, pinned notes, pending emails, services, and project summaries.
+      operationId: getDashboard
+      responses:
+        '200':
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/tasks:
+    get:
+      tags: [Tasks]
+      summary: List tasks
+      operationId: listTasks
+      parameters:
+        - name: project
+          in: query
+          schema:
+            $ref: '#/components/schemas/ProjectSlug'
+          description: Filter by project slug
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+          description: Max rows to return
+      responses:
+        '200':
+          description: Task list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Tasks]
+      summary: Create task
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+            example:
+              title: Review n8n workflow
+              status: todo
+              priority: high
+              project: visionlink
+              tags: [automation]
+              due_date: '2026-07-01'
+      responses:
+        '200':
+          description: Created task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/tasks/{id}:
+    parameters:
+      - $ref: '#/components/parameters/UuidId'
+    get:
+      tags: [Tasks]
+      summary: Get task by ID
+      operationId: getTask
+      responses:
+        '200':
+          description: Task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Tasks]
+      summary: Update task
+      operationId: updateTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskUpdate'
+      responses:
+        '200':
+          description: Updated task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags: [Tasks]
+      summary: Delete task
+      operationId: deleteTask
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/notes:
+    get:
+      tags: [Notes]
+      summary: List notes
+      description: Ordered by pinned (desc), then updated_at (desc).
+      operationId: listNotes
+      responses:
+        '200':
+          description: Note list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Note'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Notes]
+      summary: Create note
+      operationId: createNote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteCreate'
+            example:
+              title: Homelab runbook
+              content: '# Services\n\n- n8n\n- vaultwarden'
+              tags: [homelab]
+              pinned: false
+      responses:
+        '200':
+          description: Created note
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/notes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/UuidId'
+    get:
+      tags: [Notes]
+      summary: Get note by ID
+      operationId: getNote
+      responses:
+        '200':
+          description: Note
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Notes]
+      summary: Update note
+      operationId: updateNote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteUpdate'
+      responses:
+        '200':
+          description: Updated note
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags: [Notes]
+      summary: Delete note
+      operationId: deleteNote
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/email-approvals:
+    get:
+      tags: [Email Approvals]
+      summary: List email approvals
+      operationId: listEmailApprovals
+      responses:
+        '200':
+          description: Email approval list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EmailApproval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Email Approvals]
+      summary: Create email approval
+      description: Typically called from n8n when a draft email needs review.
+      operationId: createEmailApproval
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailApprovalCreate'
+            example:
+              sender: client@example.com
+              subject: Project update request
+              summary: Client asking for status update
+              draft_reply: 'Hi, thanks for reaching out...'
+              status: pending
+      responses:
+        '200':
+          description: Created approval
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailApproval'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/email-approvals/{id}:
+    parameters:
+      - $ref: '#/components/parameters/UuidId'
+    patch:
+      tags: [Email Approvals]
+      summary: Update email approval
+      description: Approve, reject, send, or edit draft content.
+      operationId: updateEmailApproval
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailApprovalUpdate'
+            example:
+              status: approved
+              draft_reply: 'Updated reply text'
+      responses:
+        '200':
+          description: Updated approval
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailApproval'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/projects:
+    get:
+      tags: [Projects]
+      summary: List projects
+      description: Read-only list of venture projects (VisionLink, Stanchion, etc.).
+      operationId: listProjects
+      responses:
+        '200':
+          description: Project list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/events:
+    get:
+      tags: [Events]
+      summary: List automation events
+      operationId: listEvents
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+          description: Max rows (default 50)
+      responses:
+        '200':
+          description: Event list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AutomationEvent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Events]
+      summary: Log automation event
+      description: Typically called from n8n workflows.
+      operationId: createEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationEventCreate'
+            example:
+              source: n8n
+              type: workflow.completed
+              title: Backup completed
+              message: Daily backup finished successfully
+              metadata:
+                workflow_id: abc123
+      responses:
+        '200':
+          description: Created event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationEvent'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/services:
+    get:
+      tags: [Services]
+      summary: List homelab services
+      operationId: listServices
+      responses:
+        '200':
+          description: Service list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HomelabService'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Services]
+      summary: Create homelab service
+      operationId: createService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HomelabServiceCreate'
+            example:
+              name: n8n
+              url: https://n8n.example.com
+              container_name: n8n
+              description: Workflow automation
+      responses:
+        '200':
+          description: Created service
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomelabService'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/services/health:
+    get:
+      tags: [Services]
+      summary: Check homelab service health
+      description: |
+        SSHes into the configured homelab server, runs `docker ps -a`, matches containers
+        to registered services, updates their status in the database, and returns live health.
+
+        Requires server env vars: `HOMELAB_SSH_HOST`, `HOMELAB_SSH_USER`, `HOMELAB_SSH_PRIVATE_KEY`.
+      operationId: getServiceHealth
+      responses:
+        '200':
+          description: Health check result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomelabHealthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/services/{id}:
+    parameters:
+      - $ref: '#/components/parameters/UuidId'
+    patch:
+      tags: [Services]
+      summary: Update homelab service
+      operationId: updateService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HomelabServiceUpdate'
+      responses:
+        '200':
+          description: Updated service
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomelabService'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags: [Services]
+      summary: Delete homelab service
+      operationId: deleteService
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/hosting-clients:
+    get:
+      tags: [Hosting]
+      summary: List hosting clients
+      operationId: listHostingClients
+      responses:
+        '200':
+          description: Client list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HostingClient'
+    post:
+      tags: [Hosting]
+      summary: Create hosting client
+      operationId: createHostingClient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HostingClientCreate'
+      responses:
+        '200':
+          description: Created client
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostingClient'
+
+  /api/hosting-clients/{id}:
+    parameters:
+      - $ref: '#/components/parameters/UuidId'
+    patch:
+      tags: [Hosting]
+      summary: Update hosting client
+      operationId: updateHostingClient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HostingClientUpdate'
+      responses:
+        '200':
+          description: Updated client
+    delete:
+      tags: [Hosting]
+      summary: Delete hosting client
+      operationId: deleteHostingClient
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /api/invoices:
+    get:
+      tags: [Hosting]
+      summary: List invoices with client details
+      operationId: listInvoices
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}$'
+      responses:
+        '200':
+          description: Invoice list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvoiceWithClient'
+    post:
+      tags: [Hosting]
+      summary: Create invoice
+      operationId: createInvoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceCreate'
+      responses:
+        '200':
+          description: Created invoice
+
+  /api/invoices/generate:
+    post:
+      tags: [Hosting]
+      summary: Generate monthly invoices for all active clients
+      description: Creates draft invoices for the given period (defaults to current month). Skips clients that already have an invoice.
+      operationId: generateInvoices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                period:
+                  type: string
+                  pattern: '^\d{4}-\d{2}$'
+                  example: '2026-06'
+      responses:
+        '200':
+          description: Generation result
+
+  /api/invoices/{id}:
+    parameters:
+      - $ref: '#/components/parameters/UuidId'
+    patch:
+      tags: [Hosting]
+      summary: Update invoice
+      operationId: updateInvoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceUpdate'
+      responses:
+        '200':
+          description: Updated invoice
+    delete:
+      tags: [Hosting]
+      summary: Delete invoice
+      operationId: deleteInvoice
+      responses:
+        '200':
+          description: Deleted
+
+  /api/invoices/{id}/submit-for-approval:
+    parameters:
+      - $ref: '#/components/parameters/UuidId'
+    post:
+      tags: [Hosting]
+      summary: Queue invoice email for approval
+      description: Creates an email_approvals row with a draft invoice email and sets invoice status to pending_approval.
+      operationId: submitInvoiceForApproval
+      responses:
+        '200':
+          description: Invoice and email approval created
+
+  /api/invoices/{id}/mark-paid:
+    parameters:
+      - $ref: '#/components/parameters/UuidId'
+    post:
+      tags: [Hosting]
+      summary: Mark invoice as paid
+      operationId: markInvoicePaid
+      responses:
+        '200':
+          description: Paid invoice
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: Server-side `N8N_API_KEY` value
+    SessionAuth:
+      type: apiKey
+      in: cookie
+      name: sb-access-token
+      description: Supabase session (browser login). Cookie names may vary by Supabase SSR setup.
+
+  parameters:
+    UuidId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    Unauthorized:
+      description: Unauthorized
+    NotFound:
+      description: Not found
+    ValidationError:
+      description: Validation failed
+
+  schemas:
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+    ProjectSlug:
+      type: string
+      enum: [visionlink, stanchion, credence, university, personal]
+
+    TaskStatus:
+      type: string
+      enum: [todo, in_progress, done, cancelled]
+
+    TaskPriority:
+      type: string
+      enum: [low, medium, high, urgent]
+
+    EmailApprovalStatus:
+      type: string
+      enum: [pending, approved, rejected, sent]
+
+    ServiceStatus:
+      type: string
+      enum: [online, offline, degraded, unknown]
+
+    Task:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        priority: { $ref: '#/components/schemas/TaskPriority' }
+        project: { allOf: [{ $ref: '#/components/schemas/ProjectSlug' }], nullable: true }
+        tags: { type: array, items: { type: string } }
+        due_date: { type: string, format: date, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    TaskCreate:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 500 }
+        description: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        priority: { $ref: '#/components/schemas/TaskPriority' }
+        project: { allOf: [{ $ref: '#/components/schemas/ProjectSlug' }], nullable: true }
+        tags: { type: array, items: { type: string } }
+        due_date: { type: string, format: date, nullable: true }
+
+    TaskUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 500 }
+        description: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        priority: { $ref: '#/components/schemas/TaskPriority' }
+        project: { allOf: [{ $ref: '#/components/schemas/ProjectSlug' }], nullable: true }
+        tags: { type: array, items: { type: string } }
+        due_date: { type: string, format: date, nullable: true }
+
+    Note:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        title: { type: string }
+        content: { type: string }
+        tags: { type: array, items: { type: string } }
+        pinned: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    NoteCreate:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 500 }
+        content: { type: string }
+        tags: { type: array, items: { type: string } }
+        pinned: { type: boolean }
+
+    NoteUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 500 }
+        content: { type: string }
+        tags: { type: array, items: { type: string } }
+        pinned: { type: boolean }
+
+    EmailApproval:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        sender: { type: string }
+        subject: { type: string }
+        summary: { type: string, nullable: true }
+        draft_reply: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/EmailApprovalStatus' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    EmailApprovalCreate:
+      type: object
+      required: [sender, subject]
+      properties:
+        sender: { type: string, minLength: 1 }
+        subject: { type: string, minLength: 1 }
+        summary: { type: string, nullable: true }
+        draft_reply: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/EmailApprovalStatus' }
+
+    EmailApprovalUpdate:
+      type: object
+      properties:
+        sender: { type: string, minLength: 1 }
+        subject: { type: string, minLength: 1 }
+        summary: { type: string, nullable: true }
+        draft_reply: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/EmailApprovalStatus' }
+
+    Project:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        slug: { $ref: '#/components/schemas/ProjectSlug' }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        color: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    AutomationEvent:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        source: { type: string }
+        type: { type: string }
+        title: { type: string }
+        message: { type: string, nullable: true }
+        metadata: { type: object, additionalProperties: true }
+        created_at: { type: string, format: date-time }
+
+    AutomationEventCreate:
+      type: object
+      required: [source, type, title]
+      properties:
+        source: { type: string, minLength: 1 }
+        type: { type: string, minLength: 1 }
+        title: { type: string, minLength: 1 }
+        message: { type: string, nullable: true }
+        metadata: { type: object, additionalProperties: true }
+
+    HomelabService:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        name: { type: string }
+        url: { type: string, format: uri, nullable: true }
+        status: { $ref: '#/components/schemas/ServiceStatus' }
+        description: { type: string, nullable: true }
+        container_name: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    HomelabServiceCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+        url: { type: string, format: uri, nullable: true, description: Optional. Omit or pass null for internal-only services. }
+        status: { $ref: '#/components/schemas/ServiceStatus' }
+        description: { type: string, nullable: true }
+        container_name: { type: string, nullable: true, description: Docker container name for health checks via SSH. }
+
+    HomelabServiceUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        url: { type: string, format: uri, nullable: true }
+        status: { $ref: '#/components/schemas/ServiceStatus' }
+        description: { type: string, nullable: true }
+        container_name: { type: string, nullable: true }
+
+    ServiceHealthResult:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        containerName: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/ServiceStatus' }
+        dockerStatus: { type: string, nullable: true, example: 'Up 5 days (healthy)' }
+
+    HomelabHealthResponse:
+      type: object
+      properties:
+        configured:
+          type: boolean
+          description: Whether SSH env vars are set
+        sshReachable:
+          type: boolean
+          description: Whether SSH connection succeeded
+        hubStatus:
+          $ref: '#/components/schemas/ServiceStatus'
+        summary:
+          type: string
+          example: '6/6 services up'
+        checkedAt:
+          type: string
+          format: date-time
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceHealthResult'
+
+    InvoiceStatus:
+      type: string
+      enum: [draft, pending_approval, sent, paid, overdue, cancelled]
+
+    HostingClient:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        company: { type: string, nullable: true }
+        hosting_plan: { type: string, nullable: true }
+        monthly_amount: { type: number }
+        billing_day: { type: integer }
+        active: { type: boolean }
+        notes: { type: string, nullable: true }
+
+    HostingClientCreate:
+      type: object
+      required: [name, email, monthly_amount]
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        company: { type: string, nullable: true }
+        hosting_plan: { type: string, nullable: true }
+        monthly_amount: { type: number }
+        billing_day: { type: integer, minimum: 1, maximum: 28 }
+        active: { type: boolean }
+
+    HostingClientUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        company: { type: string, nullable: true }
+        hosting_plan: { type: string, nullable: true }
+        monthly_amount: { type: number }
+        billing_day: { type: integer }
+        active: { type: boolean }
+        notes: { type: string, nullable: true }
+
+    Invoice:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        client_id: { type: string, format: uuid }
+        period: { type: string, example: '2026-06' }
+        amount: { type: number }
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        due_date: { type: string, format: date, nullable: true }
+        sent_at: { type: string, format: date-time, nullable: true }
+        paid_at: { type: string, format: date-time, nullable: true }
+        email_approval_id: { type: string, format: uuid, nullable: true }
+
+    InvoiceWithClient:
+      allOf:
+        - $ref: '#/components/schemas/Invoice'
+        - type: object
+          properties:
+            client:
+              $ref: '#/components/schemas/HostingClient'
+
+    InvoiceCreate:
+      type: object
+      required: [client_id, period]
+      properties:
+        client_id: { type: string, format: uuid }
+        period: { type: string, pattern: '^\d{4}-\d{2}$' }
+        amount: { type: number }
+        due_date: { type: string, format: date, nullable: true }
+
+    InvoiceUpdate:
+      type: object
+      properties:
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        due_date: { type: string, format: date, nullable: true }
+        notes: { type: string, nullable: true }
+
+    DashboardResponse:
+      type: object
+      properties:
+        stats:
+          type: object
+          properties:
+            tasks:
+              type: object
+              properties:
+                total: { type: integer }
+                active: { type: integer }
+            notes:
+              type: object
+              properties:
+                total: { type: integer }
+                pinned: { type: integer }
+            emails:
+              type: object
+              properties:
+                pending: { type: integer }
+            events:
+              type: object
+              properties:
+                recent: { type: integer }
+            services:
+              type: object
+              properties:
+                total: { type: integer }
+                online: { type: integer }
+            invoices:
+              type: object
+              properties:
+                unpaid: { type: integer }
+                draft: { type: integer }
+        focusTasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Task'
+        recentTasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Task'
+        recentEvents:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutomationEvent'
+        pinnedNotes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Note'
+        pendingApprovals:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmailApproval'
+        hostingInvoices:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceWithClient'
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomelabService'
+        projects:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Project'
+              - type: object
+                properties:
+                  total: { type: integer }
+                  active: { type: integer }
+        activity:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              type: { type: string, enum: [task, event] }
+              title: { type: string }
+              subtitle: { type: string }
+              status: { $ref: '#/components/schemas/TaskStatus' }
+              priority: { $ref: '#/components/schemas/TaskPriority' }
+              at: { type: string, format: date-time }

@@ -1,0 +1,13 @@
+services:
+  vanneberg-hub:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    restart: unless-stopped
+    environment:
+      - NUXT_HOST=0.0.0.0
+      - NUXT_PORT=3000

@@ -1,0 +1,2 @@
+ALTER TABLE homelab_services
+  ALTER COLUMN url DROP NOT NULL;
